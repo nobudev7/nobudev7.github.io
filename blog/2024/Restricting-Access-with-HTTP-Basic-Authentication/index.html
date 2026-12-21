@@ -21,7 +21,7 @@ vi sumpdata.conf <span class="c"># This is my conf file for the Nginx server</sp
 </code></pre></div></div> <p>Test the conf and reload.</p> <div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>nginx -t
 nginx -s reload
 </code></pre></div></div> <p>Now, to upload the data from Sump Pump, I updated the <code class="language-plaintext highlighter-rouge">curl</code> command with the user and password. You’d put user/pass to environment variable, perhaps.</p> <div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>curl <span class="nt">-u</span> <span class="s1">'apiuser:password'</span> <span class="nt">-s</span> <span class="nt">-X</span> POST <span class="nt">-H</span> <span class="s1">'Content-Type: text/plain'</span> <span class="s2">"https://sumpdata.nobudev7.com/apiendpoint/device/number/entries?params..."</span>
-</code></pre></div></div> </div> </article> <br> <hr> <br> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2024/AWS-Lightsail/">AWS Lightsail Java Server Setup Memo</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2024/Docker-Nginx-Demo/">Docker Nginx Demo</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/AWS-Serverless-Sump-Chart/">Aws Serverless Sump Chart</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2024/Set-up-Jekyll-locally-on-Mac/">Set up Jekyll Locally on Mac</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/Securing-Serverless-Site-Migrating-from-S3-Hosting-to-Amazon-CloudFront-HTTPS/">Securing Serverless Site Migrating From S3 Hosting To Amazon Cloudfront Https</a> </li> </ul> </div> </div> <footer class="fixed-bottom" role="contentinfo"> <div class="container mt-0"> © Copyright 2026 Nobu . Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. </div> </footer> <script>
+</code></pre></div></div> </div> </article> <br> <hr> <br> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2024/AWS-Lightsail/">AWS Lightsail Java Server Setup Memo</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2024/Docker-Nginx-Demo/">Docker Nginx Demo</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/AWS-Serverless-Sump-Chart/">Aws Serverless Sump Chart</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2024/Set-up-Jekyll-locally-on-Mac/">Set up Jekyll Locally on Mac</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/Upgrading-a-Long-Running-Hobby-Site-from-Drupal-10-to-11/">Upgrading a Long-Running Hobby Site from Drupal 10 to 11</a> </li> </ul> </div> </div> <footer class="fixed-bottom" role="contentinfo"> <div class="container mt-0"> © Copyright 2026 Nobu . Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. </div> </footer> <script>
   window.alFolio = {
     compatBootstrap: false
   };
@@ -53,7 +53,18 @@ ninja.data = [{
           handler: () => {
             window.location.href = "/blog/";
           },
-        },{id: "post-upgrading-a-long-running-hobby-site-from-drupal-10-to-11",
+        },{id: "post-automating-production-deployments-for-marginalia-with-github-actions",
+        
+          title: "Automating Production Deployments for Marginalia with GitHub Actions",
+        
+        description: "Adding a cloud-agnostic GitHub Actions deployment pipeline to Marginalia—gating merges to main on backend and frontend CI checks, then rolling out Docker Compose updates over SSH.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Automating-Production-Deployments-for-Marginalia-with-GitHub-Actions/";
+          
+        },
+      },{id: "post-upgrading-a-long-running-hobby-site-from-drupal-10-to-11",
         
           title: "Upgrading a Long-Running Hobby Site from Drupal 10 to 11",
         
