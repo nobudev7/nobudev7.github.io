@@ -1,0 +1,361 @@
+<!DOCTYPE html> <html lang="en"> <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <title> Orchestrating AI Coding Agents with Herdr: Parallel Workers and Resumable State | Nobu’s Engineering Notebook </title> <meta name="author" content="Nobu "> <meta name="description" content="Turning an interactive AI coding-agent session into a single-contact Orchestrator using Herdr, isolated parallel workers, deterministic shell tooling, and resumable tasks.md state."> <meta name="keywords" content="java, spring-boot, aws, raspberry-pi, serverless, docker"> <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; media-src 'self' https:; frame-src 'self' https:; connect-src 'self' https:;"> <style>
+  :root {
+    --max-content-width: 930px;
+  }
+</style> <link rel="stylesheet" href="/assets/css/tailwind.css?v=50c64c15cbb9fd1ce6056fdb8bcb4b62"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.2.0/css/all.min.css" integrity="sha256-MVopmdyC2tYTiJ8wlktf0uh0v4NgT+vNdyVFepi7Q0c=" crossorigin="anonymous"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.5/css/academicons.min.css" integrity="sha256-SzrCOBJbGVFMahewkgjwnApaV2+av1DwMAA+/QGLyZw=" crossorigin="anonymous"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/scholar-icons@1.0.3/css/scholar-icons.css" integrity="sha256-VY3hHVj/hNX3fYG6wtbA6TcKJQl7+FthzGSyIB64klY=" crossorigin="anonymous"> <link defer rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons&amp;display=swap"> <link defer rel="stylesheet" href="/assets/css/jekyll-pygments-themes-github.css?v=591dab5a4e56573bf4ef7fd332894c99" media="" id="highlight_theme_light"> <link rel="shortcut icon" href="data:image/svg+xml,&lt;svg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%20100%22&gt;&lt;text%20y=%22.9em%22%20font-size=%2290%22&gt;%F0%9F%92%BB&lt;/text&gt;&lt;/svg&gt;"> <link rel="stylesheet" href="/assets/css/main.css?v=3116ba77db9ee1581d05bb3e86fbf7f1"> <link rel="canonical" href="https://www.nobudev7.com/blog/2026/Orchestrating-AI-Coding-Agents-with-Herdr-Parallel-Workers-and-Resumable-State/"> <script src="/assets/js/theme.js?v=5286c3e4c334d0ecb8fc0c40ff4fa7ec"></script> <link defer rel="stylesheet" href="/assets/css/jekyll-pygments-themes-native.css?v=5847e5ed4a4568527aa6cfab446049ca" media="none" id="highlight_theme_dark"> <script>
+    initTheme();
+  </script> </head> <body class="fixed-top-nav "> <header> <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top" role="navigation"> <div class="container"> <a class="navbar-brand title font-weight-lighter" href="/"> Nobu’s Engineering Notebook </a> <button class="navbar-toggler collapsed navbar-toggler-main" type="button" data-nav-toggle="navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="sr-only">Toggle navigation</span> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button> <div class="collapse navbar-collapse navbar-collapse-main" id="navbarNav"> <ul class="navbar-nav navbar-menu-list flex-nowrap"> <li class="nav-item "> <a class="nav-link" href="/">about </a> </li> <li class="nav-item "> <a class="nav-link" href="/projects/">projects </a> </li> <li class="nav-item active"> <a class="nav-link" href="/blog/">blog </a> </li> <li class="nav-item"> <button id="search-toggle" type="button" title="Search" aria-label="Open search"> <span class="nav-link">ctrl k <i class="fa-solid fa-magnifying-glass"></i></span> </button> </li> <li class="toggle-container"> <button id="light-toggle" type="button" title="Change theme" aria-label="Change color theme"> <i class="fa-half-sun-moon" id="light-toggle-system"></i> <i class="fa-solid fa-moon" id="light-toggle-dark"></i> <i class="fa-solid fa-sun" id="light-toggle-light"></i> </button> </li> </ul> </div> </div> </nav> <progress id="progress" value="0"> <div class="progress-container"> <span class="progress-bar"></span> </div> </progress> </header> <div class="container mt-5" role="main"> <div class="post"> <header class="post-header"> <h1 class="post-title">Orchestrating AI Coding Agents with Herdr: Parallel Workers and Resumable State</h1> <p class="post-meta"> Created on December 13, 2026 </p> <p class="post-tags"> <a href="/blog/2026"> <i class="fa-solid fa-calendar fa-sm"></i> 2026 </a>   ·   <a href="/blog/tag/ai"> <i class="fa-solid fa-hashtag fa-sm"></i> ai</a>   <a href="/blog/tag/open-source"> <i class="fa-solid fa-hashtag fa-sm"></i> open-source</a>   <a href="/blog/tag/devops"> <i class="fa-solid fa-hashtag fa-sm"></i> devops</a>   ·   <a href="/blog/category/ai"> <i class="fa-solid fa-tag fa-sm"></i> ai</a> </p> </header> <article class="post-content"> <div id="markdown-content"> <h2 id="talk-to-one-agent-let-it-run-the-rest">Talk to One Agent, Let It Run the Rest</h2> <ul> <li>Juggling multiple AI CLI terminals and constantly checking which ones finished or got stuck is cumbersome.</li> <li>Just talking to one <strong>Orchestrator</strong> agent—and letting it spin up and manage background workers—makes life much easier.</li> <li>Built on <a href="https://github.com/herdrdev/herdr-app" rel="external nofollow noopener" target="_blank">Herdr Desktop</a> and <a href="https://github.com/herdr-sh/herdr" rel="external nofollow noopener" target="_blank">herdr-core</a>, this setup works with all major—and even minor—interactive AI coding agents: Antigravity (agy), Claude Code (claude), Codex (codex), and other interactive CLIs.</li> <li>All templates, scripts, and setup docs live at <a href="https://github.com/nobudev7/ai-orchestration" rel="external nofollow noopener" target="_blank">nobudev7/ai-orchestration</a>.</li> </ul> <p><img src="/images/2026-12-13/Herdr-Orchestration.png" alt="Orchestrator–worker interaction in Herdr Desktop: the user submits tasks to the Orchestrator, which delegates to parallel workers, receives their reports, and consolidates responses" style="max-height: 550px;"></p> <hr> <h2 id="how-orchestratorworker-delegation-works">How Orchestrator–Worker Delegation Works</h2> <p>The diagram above shows the four-step loop inside Herdr Desktop:</p> <ol> <li> <strong>Submit a task:</strong> You send instructions only to the <strong>Orchestrator</strong> tab.</li> <li> <strong>Delegate tasks:</strong> The Orchestrator routes each request to a new or existing parallel worker—repo tasks under ~/ghq (via <code class="language-plaintext highlighter-rouge">ghq list -p</code>), non-repo tasks in per-task subfolders under ~/orchestrator/worker (or ~/orchestrator/worker itself for quick queries).</li> <li> <strong>Report results:</strong> Workers run independently and send asynchronous summaries back via <code class="language-plaintext highlighter-rouge">hc send "$ORCHESTRATOR_ID"</code> with <code class="language-plaintext highlighter-rouge">[worker:&lt;slug&gt; session:&lt;id&gt; status:&lt;done|blocked|error&gt;]</code> (writing long output to a file and sending the path).</li> <li> <strong>Consolidate and respond:</strong> The Orchestrator checks <code class="language-plaintext highlighter-rouge">hc get</code> and recent terminal output, updates tasks.md and the tab badge, and replies concisely.</li> </ol> <p>Two rules keep this responsive: <strong>keep the Orchestrator thin</strong> (meta-commands, routing, confirmations, and summaries—all coding, tests, research, and user-confirmed git/PR work happen in workers) and <strong>finish turns fast</strong> (no polling or sleeping), so you can queue your next task right away while <code class="language-plaintext highlighter-rouge">&lt;hc from="..."&gt;</code> callbacks arrive.</p> <h3 id="interactive-multi-agent-support">Interactive Multi-Agent Support</h3> <p>Workers always run <strong>interactively</strong> (never print modes like <code class="language-plaintext highlighter-rouge">-p</code> or <code class="language-plaintext highlighter-rouge">--print</code>) so you can step in directly on any tab:</p> <ul> <li> <strong>agy</strong> <em>(default)</em>: <code class="language-plaintext highlighter-rouge">agy -i</code> / <code class="language-plaintext highlighter-rouge">agy -r &lt;id&gt; -i</code> (tracks its Conversation ID).</li> <li> <strong>claude</strong> <em>(Claude Code)</em>: <code class="language-plaintext highlighter-rouge">claude "&lt;prompt&gt;"</code> / <code class="language-plaintext highlighter-rouge">claude --resume &lt;id&gt;</code>, auto-loaded via 1-line <code class="language-plaintext highlighter-rouge">@AGENTS.md</code> shims in CLAUDE.md and worker/CLAUDE.md.</li> <li> <strong>codex</strong>: <code class="language-plaintext highlighter-rouge">codex --no-daemon</code> / <code class="language-plaintext highlighter-rouge">codex --no-daemon resume &lt;id&gt;</code> (stays attached inside hc).</li> <li> <strong>Other interactive CLIs</strong>: generic launch followed by <code class="language-plaintext highlighter-rouge">hc wait</code> and <code class="language-plaintext highlighter-rouge">hc send</code>.</li> </ul> <hr> <h2 id="isolation-tab-status-and-safe-authorization">Isolation, Tab Status, and Safe Authorization</h2> <p>To prevent workers from inheriting parent AGENTS.md rules and recursively acting as orchestrators, three layers enforce isolation:</p> <ol> <li> <strong>Activation scope gate (AGENTS.md):</strong> Orchestrator mode activates only when the starting working directory directly contains AGENTS.md, <code class="language-plaintext highlighter-rouge">ORCHESTRATOR_ROLE=worker</code> is not set, <code class="language-plaintext highlighter-rouge">ORCHESTRATOR_ID</code> is unset, and <code class="language-plaintext highlighter-rouge">$HC_TERMINAL_ID</code> lacks <code class="language-plaintext highlighter-rouge">orchestrator.worker=true</code>.</li> <li> <strong>Worker-folder guard (worker/AGENTS.md and worker/CLAUDE.md):</strong> Explicitly overrides inherited rules for non-repo workers under ./worker and defines the <code class="language-plaintext highlighter-rouge">hc send</code> reporting contract.</li> <li> <strong>Prompt &amp; space scoping:</strong> Every spawned prompt repeats the worker boundary, <code class="language-plaintext highlighter-rouge">&lt;hc from="..."&gt;</code> messages are treated strictly as worker data, and mutations stay scoped to <code class="language-plaintext highlighter-rouge">orchestrator.worker=true</code> terminals inside <code class="language-plaintext highlighter-rouge">$ORCH_SPACE_ID</code>.</li> </ol> <h3 id="tab-status-indicators">Tab Status Indicators</h3> <p>Herdr shows terminal state via OSC 7501, and <code class="language-plaintext highlighter-rouge">orch-ctl.sh tab-status</code> keeps each worker tab title synced:</p> <table> <thead> <tr> <th style="text-align: left">Prefix</th> <th style="text-align: left">Status</th> <th style="text-align: left">Meaning</th> <th style="text-align: left">Auto-Close Eligible</th> </tr> </thead> <tbody> <tr> <td style="text-align: left">▶ <em>topic</em> </td> <td style="text-align: left">running</td> <td style="text-align: left">Actively working</td> <td style="text-align: left">No</td> </tr> <tr> <td style="text-align: left">✓ <em>topic</em> </td> <td style="text-align: left">idle</td> <td style="text-align: left">Finished or idle</td> <td style="text-align: left">Yes (under TTL / tab limit)</td> </tr> <tr> <td style="text-align: left">⚠ <em>topic</em> </td> <td style="text-align: left">blocked</td> <td style="text-align: left">Needs decision or console auth</td> <td style="text-align: left">Never</td> </tr> <tr> <td style="text-align: left">✕ <em>topic</em> </td> <td style="text-align: left">error</td> <td style="text-align: left">Failed</td> <td style="text-align: left">After triage and idle</td> </tr> </tbody> </table> <h3 id="safe-authorization-policy">Safe Authorization Policy</h3> <p>Workers <strong>proceed by default</strong> on routine in-scope work (reads, edits, builds, tests) and pause for you only when:</p> <ol> <li> <strong>Console blocked prompts</strong> (trust dialogs, permissions, OAuth, sudo/SSH): never bypassed with <code class="language-plaintext highlighter-rouge">hc send --force</code> or <code class="language-plaintext highlighter-rouge">hc keys</code>. The tab flips to ⚠ <em>topic</em> and offers <code class="language-plaintext highlighter-rouge">herdr-app do agent.focus --terminal &lt;slug&gt;</code> so you authorize directly on the worker’s screen.</li> <li> <strong>Global git/gh confirmation rules</strong> (commits, pushes, merges, state-changing gh commands, or sequences of local state-changing git commands): confirm first, then forward execution back to the worker.</li> <li> <strong>High-impact or irreversible decisions</strong> (deletes, production deploys, credentials, ambiguous tradeoffs).</li> </ol> <hr> <h2 id="deterministic-tooling--worker-lifecycle">Deterministic Tooling &amp; Worker Lifecycle</h2> <p>Instead of stuffing fragile shell snippets into AGENTS.md, deterministic operations live in templates/herdr/scripts/orch-ctl.sh (Bash + stdlib-only Python 3.9+). That keeps AGENTS.md compact (~10 KB), makes tasks.md updates atomic, and handles startup initialization, worker discovery, tab status updates, spawning, and cleanup. An offline suite (tests/test-orch-ctl.sh) tests spawn, space isolation, cleanup policy, and install.sh against mocked hc and herdr-app binaries.</p> <ul> <li> <strong>Outlive-parent durability &amp; reattach:</strong> Workers launch with <code class="language-plaintext highlighter-rouge">hc run --bg --outlive-parent --keep</code>, surviving Herdr or Orchestrator restarts. On startup, the Orchestrator reconciles live workers, re-adopts missing tabs into <code class="language-plaintext highlighter-rouge">$ORCH_SPACE_ID</code>, updates <code class="language-plaintext highlighter-rouge">orchestrator.parent</code>, and surfaces offline completions without waking idle workers.</li> <li> <strong>Configurable tab limit &amp; idle auto-archive:</strong> To keep many running agents tidy without losing context, cleanup enforces a configurable tab limit and idle TTL (defaulting to 24 hours). It counts only managed worker tabs in <code class="language-plaintext highlighter-rouge">$ORCH_SPACE_ID</code>, archives only idle, done, or finished workers marked <code class="language-plaintext highlighter-rouge">Waiting For User: no</code> (evicting least-recently-used eligible tabs first), and asks you instead of force-closing if every open tab is still active.</li> </ul> <hr> <h2 id="persistent-resumable-state-with-tasksmd">Persistent Resumable State with tasks.md</h2> <p><img src="/images/2026-12-13/Persistent-State.png" alt="Persistent state with tasks.md bridging the Orchestrator and Herdr worker sessions—recording active workers, session IDs and topics, running/done/blocked statuses, and archived workers" style="max-height: 550px;"></p> <p>Auto-closing idle tabs works because ~/orchestrator/tasks.md (local and gitignored) bridges the Orchestrator and every worker session across restarts. It tracks Active Workers and never-deleted Archived / Resumable Workers, storing terminal/tab/space IDs, agent, session ID, working directory, status, timestamps, summary, and an append-only activity log.</p> <p>When a follow-up refers to a closed or terminated worker, restoration uses two tiers:</p> <ol> <li> <strong>Native resume:</strong> If the session ID is known and supported (<code class="language-plaintext highlighter-rouge">agy -r</code>, <code class="language-plaintext highlighter-rouge">claude --resume</code>, <code class="language-plaintext highlighter-rouge">codex --no-daemon resume</code>), relaunch via <code class="language-plaintext highlighter-rouge">orch-ctl.sh spawn --resume &lt;id&gt;</code>.</li> <li> <strong>Context reconstruction:</strong> If the session was pruned or unsupported, spawn a fresh worker seeded with the guard, reporting contract, recorded summary, activity log, and your follow-up.</li> </ol> <hr> <h2 id="key-takeaways">Key Takeaways</h2> <ul> <li> <strong>One thin Orchestrator, fast turns:</strong> Delegate execution to isolated workers and end turns quickly so parallel work and async reports stay fluid.</li> <li> <strong>Put mechanics in tested scripts:</strong> orch-ctl.sh plus offline mocked tests keep orchestration rules small and reliable.</li> <li> <strong>Isolate deeply and respect console prompts:</strong> Combine scope gates, worker guards, and space/label filtering—never bypass interactive auth prompts.</li> <li> <strong>Resumable state unlocks tab hygiene:</strong> With tasks.md backing native resume and context reconstruction, closing idle tabs stays painless.</li> </ul> <p>For installation, Orchestration.md customization, and full template details, see <a href="https://github.com/nobudev7/ai-orchestration" rel="external nofollow noopener" target="_blank">nobudev7/ai-orchestration</a>.</p> </div> </article> <br> <hr> <br> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/Using-Muse-as-a-Coding-Agent-From-a-VM-Clone-to-a-Merged-Pull-Request/">Using Muse as a Coding Agent: From a VM Clone to a Merged Pull Request</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2024/AWS-Lightsail/">AWS Lightsail Java Server Setup Memo</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/Upgrading-a-Long-Running-Hobby-Site-from-Drupal-10-to-11/">Upgrading a Long-Running Hobby Site from Drupal 10 to 11</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/Exploring-Multi-Cloud-Deployments-Migrating-from-AWS-Lightsail-to-Oracle-Cloud-OCI/">Exploring Multi-Cloud Deployments: Migrating from AWS Lightsail to Oracle Cloud (OCI)</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/PiLambdaChart-Building-a-Serverless-IoT-Dashboard-with-Raspberry-Pi-and-AWS/">PiLambdaChart: Building a Serverless IoT Dashboard with Raspberry Pi and AWS</a> </li> </ul> </div> </div> <footer class="fixed-bottom" role="contentinfo"> <div class="container mt-0"> © Copyright 2026 Nobu . Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. </div> </footer> <script>
+  window.alFolio = {
+    compatBootstrap: false
+  };
+</script> <script src="/assets/js/nav-toggle.js?v=141bd79a73ebc0f0b6ea58e440ae79fc"></script> <script defer src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha256-Nn1q/fx0H7SNLZMQ5Hw5JLaTRZp0yILA/FRexe19VdI=" crossorigin="anonymous"></script> <script defer src="https://cdn.jsdelivr.net/npm/imagesloaded@5.0.0/imagesloaded.pkgd.min.js" integrity="sha256-htrLFfZJ6v5udOG+3kNLINIKh2gvoKqwEhHYfTTMICc=" crossorigin="anonymous"></script> <script defer src="/assets/js/masonry.js?v=e49affc7bd2646f6acdad1dbe02c2359" type="text/javascript"></script> <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js" integrity="sha256-MASABpB4tYktI2Oitl4t+78w/lyA+D7b/s9GEP0JOGI=" crossorigin="anonymous"></script> <script src="/assets/al_math/js/mathjax-setup.js"></script> <script src="/assets/js/tooltips-setup.js?v=fe487e99db6c43751e6e7bdb2d6a0611"></script> <script src="/assets/js/no_defer.js?v=53b1b1a645525975c963ce8bf8bfefcf"></script> <script defer src="/assets/js/common.js?v=87baac90f765f2f3362dcf6aaf312a8a"></script> <script defer src="/assets/js/copy_code.js?v=c8a01c11a92744d44b093fc3bda915df" type="text/javascript"></script> <script defer src="/assets/js/jupyter_new_tab.js?v=896d254890d9b47f0281f63bfccf0dee"></script> <script async src="https://d1bxh8uas1mnw7.cloudfront.net/assets/embed.js"></script> <script async src="https://badge.dimensions.ai/badge.js"></script> <script defer src="https://cdn.jsdelivr.net/npm/medium-zoom@1.1.0/dist/medium-zoom.min.js" integrity="sha256-ZgMyDAIYDYGxbcpJcfUnYwNevG/xi9OHKaR/8GK+jWc=" crossorigin="anonymous"></script> <script defer src="/assets/al_img_tools/js/zoom.js"></script> <script defer src="/assets/js/progress-bar.js?v=499464c5c63ced6cf7ad62509f1e2610" type="text/javascript"></script> <script src="https://cdn.jsdelivr.net/npm/vanilla-back-to-top@7.2.1/dist/vanilla-back-to-top.min.js" integrity="sha256-uMJJ3EoTyfRBoTbR+lrfu1uRQ87RZG8AR3cVNuQVeFg=" crossorigin="anonymous"></script> <script>
+    addBackToTop();
+  </script> <script type="module" src="/assets/al_search/js/search/ninja-keys.min.js"></script> <ninja-keys hidebreadcrumbs noautoloadmdicons placeholder="Type to start searching"></ninja-keys> <script src="/assets/al_search/js/search-setup.js"></script> <script>
+// get the ninja-keys element
+const ninja = document.querySelector('ninja-keys');
+
+// add the home and posts menu items
+ninja.data = [{
+    id: "nav-about",
+    title: "about",
+    section: "Navigation",
+    handler: () => {
+      window.location.href = "/";
+    },
+  },{id: "nav-projects",
+          title: "projects",
+          description: "Open-source projects, cloud infrastructure, and IoT telemetry systems.",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/projects/";
+          },
+        },{id: "nav-blog",
+          title: "blog",
+          description: "",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/blog/";
+          },
+        },{id: "post-orchestrating-ai-coding-agents-with-herdr-parallel-workers-and-resumable-state",
+        
+          title: "Orchestrating AI Coding Agents with Herdr: Parallel Workers and Resumable State",
+        
+        description: "Turning an interactive AI coding-agent session into a single-contact Orchestrator using Herdr, isolated parallel workers, deterministic shell tooling, and resumable tasks.md state.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Orchestrating-AI-Coding-Agents-with-Herdr-Parallel-Workers-and-Resumable-State/";
+          
+        },
+      },{id: "post-automating-production-deployments-for-marginalia-with-github-actions",
+        
+          title: "Automating Production Deployments for Marginalia with GitHub Actions",
+        
+        description: "Adding a cloud-agnostic GitHub Actions deployment pipeline to Marginalia—gating merges to main on backend and frontend CI checks, then rolling out Docker Compose updates over SSH.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Automating-Production-Deployments-for-Marginalia-with-GitHub-Actions/";
+          
+        },
+      },{id: "post-upgrading-a-long-running-hobby-site-from-drupal-10-to-11",
+        
+          title: "Upgrading a Long-Running Hobby Site from Drupal 10 to 11",
+        
+        description: "A practical walkthrough of an in-place upgrade from Drupal 10.6 to 11.4 in two days—covering two-stage Composer preparation, Lando database updates, jQuery 4 compatibility with Bootstrap 4, and subtle contrib module breaking changes.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Upgrading-a-Long-Running-Hobby-Site-from-Drupal-10-to-11/";
+          
+        },
+      },{id: "post-using-muse-as-a-coding-agent-from-a-vm-clone-to-a-merged-pull-request",
+        
+          title: "Using Muse as a Coding Agent: From a VM Clone to a Merged...",
+        
+        description: "Evaluating Meta&#39;s Muse agent inside a standalone Linux VM: repository cloning, SSRF test workarounds, mobile UI adjustments, and secure GitHub App workflows.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Using-Muse-as-a-Coding-Agent-From-a-VM-Clone-to-a-Merged-Pull-Request/";
+          
+        },
+      },{id: "post-exploring-multi-cloud-deployments-migrating-from-aws-lightsail-to-oracle-cloud-oci",
+        
+          title: "Exploring Multi-Cloud Deployments: Migrating from AWS Lightsail to Oracle Cloud (OCI)",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Exploring-Multi-Cloud-Deployments-Migrating-from-AWS-Lightsail-to-Oracle-Cloud-OCI/";
+          
+        },
+      },{id: "post-building-and-publishing-c4002-python-a-24ghz-mmwave-radar-driver-for-raspberry-pi",
+        
+          title: "Building and Publishing c4002-python: A 24GHz mmWave Radar Driver for Raspberry Pi",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Building-and-Publishing-c4002-python-mmWave-Radar-Driver/";
+          
+        },
+      },{id: "post-pilambdachart-building-a-serverless-iot-dashboard-with-raspberry-pi-and-aws",
+        
+          title: "PiLambdaChart: Building a Serverless IoT Dashboard with Raspberry Pi and AWS",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/PiLambdaChart-Building-a-Serverless-IoT-Dashboard-with-Raspberry-Pi-and-AWS/";
+          
+        },
+      },{id: "post-setting-up-raspberry-pi-with-an-ultrasonic-sensor",
+        
+          title: "Setting up Raspberry Pi with an Ultrasonic Sensor",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Setting-Up-Pi-with-Ultrasonic-Sensor/";
+          
+        },
+      },{id: "post-using-an-ir-sensor-for-precise-distance-measurement-on-raspberry-pi",
+        
+          title: "Using an IR Sensor for Precise Distance Measurement on Raspberry Pi",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/using-ir-sensor-for-distance-measurement/";
+          
+        },
+      },{id: "post-deploying-the-java-chart-generator-to-aws-lambda-on-schedule",
+        
+          title: "Deploying The Java Chart Generator To Aws Lambda On Schedule",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Deploying-the-Java-Chart-Generator-to-AWS-Lambda-on-Schedule/";
+          
+        },
+      },{id: "post-migrating-to-serverless-raspberry-pi-to-dynamodb-plus-lambda-function-for-chart-generation",
+        
+          title: "Migrating To Serverless: Raspberry Pi To Dynamodb Plus Lambda Function For Chart Generation...",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Migrating-to-Serverless-Raspberry-Pi-to-DynamoDB-plus-Lambda-Function-for-Chart-Generation/";
+          
+        },
+      },{id: "post-securing-serverless-site-migrating-from-s3-hosting-to-amazon-cloudfront-https",
+        
+          title: "Securing Serverless Site   Migrating From S3 Hosting To Amazon Cloudfront Https",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Securing-Serverless-Site-Migrating-from-S3-Hosting-to-Amazon-CloudFront-HTTPS/";
+          
+        },
+      },{id: "post-aws-serverless-sump-chart",
+        
+          title: "Aws Serverless Sump Chart",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/AWS-Serverless-Sump-Chart/";
+          
+        },
+      },{id: "post-restricting-access-with-http-basic-authentication",
+        
+          title: "Restricting Access With Http Basic Authentication",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/Restricting-Access-with-HTTP-Basic-Authentication/";
+          
+        },
+      },{id: "post-vs-code-snippet-in-front-matter",
+        
+          title: "Vs Code Snippet In Front Matter",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/VS-Code-Snippet-In-Front-Matter/";
+          
+        },
+      },{id: "post-set-up-jekyll-locally-on-mac",
+        
+          title: "Set up Jekyll Locally on Mac",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/Set-up-Jekyll-locally-on-Mac/";
+          
+        },
+      },{id: "post-aws-lightsail-java-server-setup-memo",
+        
+          title: "AWS Lightsail Java Server Setup Memo",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/AWS-Lightsail/";
+          
+        },
+      },{id: "post-github-actions-for-jar-file-deployment",
+        
+          title: "GitHub Actions for Jar file deployment",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/GitHubActions/";
+          
+        },
+      },{id: "post-docker-nginx-demo",
+        
+          title: "Docker Nginx Demo",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/Docker-Nginx-Demo/";
+          
+        },
+      },{id: "post-java-21-gotcha-resolving-quot-cannot-find-symbol-method-getfirst-quot-in-intellij",
+        
+          title: "Java 21 Gotcha: Resolving &quot;cannot find symbol: method getFirst()&quot; in IntelliJ",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2023/My-Java-Memo/";
+          
+        },
+      },{id: "post-journal-memo-streamlit-prototyping-on-macos-and-the-homebrew-python-gotcha",
+        
+          title: "Journal Memo: Streamlit Prototyping on macOS and the Homebrew Python Gotcha",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2023/Installing-Streamlit-on-Mac/";
+          
+        },
+      },{id: "post-spring-boot-multiple-primary-keys-via-jpa",
+        
+          title: "Spring Boot: Multiple Primary Keys via JPA",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2023/Spring/";
+          
+        },
+      },{id: "post-running-a-spring-boot-jar-on-docker-with-amazon-corretto",
+        
+          title: "Running a Spring Boot JAR on Docker with Amazon Corretto",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2023/SpringBootJar/";
+          
+        },
+      },{id: "projects-pilambdachart",
+          title: 'PiLambdaChart',
+          description: "Serverless IoT telemetry platform ingesting Raspberry Pi sensor data into DynamoDB with scheduled AWS Lambda chart generation and S3/CloudFront hosting.",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/PiLambdaChart/";
+            },},{id: "projects-c4002-python",
+          title: 'c4002-python',
+          description: "Python library and CLI monitor for the DFRobot C4002 24GHz mmWave radar sensor on Raspberry Pi.",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/c4002-python/";
+            },},{id: "projects-marginalia",
+          title: 'marginalia',
+          description: "Private, self-hosted RSS reader web application in Java, designed for seamless access across desktop and mobile devices.",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/marginalia/";
+            },},{id: "projects-sumpdata",
+          title: 'sumpdata',
+          description: "Showcase Java Spring Boot application that manages IoT device telemetry data via a clean REST API.",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/sumpdata/";
+            },},{
+        id: 'social-github',
+        title: 'GitHub',
+        section: 'Socials',
+        handler: () => {
+          window.open("https://github.com/nobudev7", "_blank");
+        },
+      },{
+        id: 'social-linkedin',
+        title: 'LinkedIn',
+        section: 'Socials',
+        handler: () => {
+          window.open("https://www.linkedin.com/in/nobudev7", "_blank");
+        },
+      },{
+        id: 'social-rss',
+        title: 'RSS Feed',
+        section: 'Socials',
+        handler: () => {
+          window.open("/feed.xml", "_blank");
+        },
+      },{
+      id: 'light-theme',
+      title: 'Change theme to light',
+      description: 'Change the theme of the site to Light',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("light");
+      },
+    },
+    {
+      id: 'dark-theme',
+      title: 'Change theme to dark',
+      description: 'Change the theme of the site to Dark',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("dark");
+      },
+    },
+    {
+      id: 'system-theme',
+      title: 'Use system default theme',
+      description: 'Change the theme of the site to System Default',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("system");
+      },
+    },];
+
+</script> <script src="/assets/al_search/js/shortcut-key.js"></script> </body> </html>
