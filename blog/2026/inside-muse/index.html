@@ -1,0 +1,444 @@
+<!DOCTYPE html> <html lang="en"> <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <title> Inside Muse: What I Found by Asking My Agent to Inspect Itself | Nobu’s Engineering Notebook </title> <meta name="author" content="Nobu "> <meta name="description" content="Inspecting Meta's Muse agent from the inside—its Linux runtime cell, startup memory files, on-demand tools, natural-language scheduling, and safeguards."> <meta name="keywords" content="java, spring-boot, aws, raspberry-pi, serverless, docker"> <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; media-src 'self' https:; frame-src 'self' https:; connect-src 'self' https:;"> <style>
+  :root {
+    --max-content-width: 930px;
+  }
+</style> <link rel="stylesheet" href="/assets/css/tailwind.css?v=50c64c15cbb9fd1ce6056fdb8bcb4b62"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.2.0/css/all.min.css" integrity="sha256-MVopmdyC2tYTiJ8wlktf0uh0v4NgT+vNdyVFepi7Q0c=" crossorigin="anonymous"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.5/css/academicons.min.css" integrity="sha256-SzrCOBJbGVFMahewkgjwnApaV2+av1DwMAA+/QGLyZw=" crossorigin="anonymous"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/scholar-icons@1.0.3/css/scholar-icons.css" integrity="sha256-VY3hHVj/hNX3fYG6wtbA6TcKJQl7+FthzGSyIB64klY=" crossorigin="anonymous"> <link defer rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons&amp;display=swap"> <link defer rel="stylesheet" href="/assets/css/jekyll-pygments-themes-github.css?v=591dab5a4e56573bf4ef7fd332894c99" media="" id="highlight_theme_light"> <link rel="shortcut icon" href="data:image/svg+xml,&lt;svg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%20100%22&gt;&lt;text%20y=%22.9em%22%20font-size=%2290%22&gt;%F0%9F%92%BB&lt;/text&gt;&lt;/svg&gt;"> <link rel="stylesheet" href="/assets/css/main.css?v=3116ba77db9ee1581d05bb3e86fbf7f1"> <link rel="canonical" href="https://www.nobudev7.com/blog/2026/inside-muse/"> <script src="/assets/js/theme.js?v=5286c3e4c334d0ecb8fc0c40ff4fa7ec"></script> <link defer rel="stylesheet" href="/assets/css/jekyll-pygments-themes-native.css?v=5847e5ed4a4568527aa6cfab446049ca" media="none" id="highlight_theme_dark"> <script>
+    initTheme();
+  </script> </head> <body class="fixed-top-nav "> <header> <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top" role="navigation"> <div class="container"> <a class="navbar-brand title font-weight-lighter" href="/"> Nobu’s Engineering Notebook </a> <button class="navbar-toggler collapsed navbar-toggler-main" type="button" data-nav-toggle="navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="sr-only">Toggle navigation</span> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button> <div class="collapse navbar-collapse navbar-collapse-main" id="navbarNav"> <ul class="navbar-nav navbar-menu-list flex-nowrap"> <li class="nav-item "> <a class="nav-link" href="/">about </a> </li> <li class="nav-item "> <a class="nav-link" href="/projects/">projects </a> </li> <li class="nav-item active"> <a class="nav-link" href="/blog/">blog </a> </li> <li class="nav-item"> <button id="search-toggle" type="button" title="Search" aria-label="Open search"> <span class="nav-link">ctrl k <i class="fa-solid fa-magnifying-glass"></i></span> </button> </li> <li class="toggle-container"> <button id="light-toggle" type="button" title="Change theme" aria-label="Change color theme"> <i class="fa-half-sun-moon" id="light-toggle-system"></i> <i class="fa-solid fa-moon" id="light-toggle-dark"></i> <i class="fa-solid fa-sun" id="light-toggle-light"></i> </button> </li> </ul> </div> </div> </nav> <progress id="progress" value="0"> <div class="progress-container"> <span class="progress-bar"></span> </div> </progress> </header> <div class="container mt-5" role="main"> <div class="post"> <header class="post-header"> <h1 class="post-title">Inside Muse: What I Found by Asking My Agent to Inspect Itself</h1> <p class="post-meta"> Created on December 17, 2026 </p> <p class="post-tags"> <a href="/blog/2026"> <i class="fa-solid fa-calendar fa-sm"></i> 2026 </a>   ·   <a href="/blog/tag/ai"> <i class="fa-solid fa-hashtag fa-sm"></i> ai</a>   <a href="/blog/tag/linux"> <i class="fa-solid fa-hashtag fa-sm"></i> linux</a>   <a href="/blog/tag/security"> <i class="fa-solid fa-hashtag fa-sm"></i> security</a>   ·   <a href="/blog/category/ai"> <i class="fa-solid fa-tag fa-sm"></i> ai</a> </p> </header> <article class="post-content"> <div id="markdown-content"> <h2 id="highlight">Highlight</h2> <p>After using Muse for a while, I started to wonder how it works inside. I knew it has a Linux VM, but how it is using it, and how users can utilize it became my interest. So, I asked about it to Muse itself!</p> <p>Here are my findings.</p> <h2 id="basics">Basics</h2> <p>Muse is a model attached to a dedicated Linux computer per user with a large internal tool set. Much of the behavior comes from the harness around the model, not from the model alone.</p> <p>I asked Muse to run shell commands to see the internals. The following is based on that inspection and Meta’s public launch posts. It describes one user’s environment, so details may vary.</p> <h3 id="vm-spec">VM Spec</h3> <ul> <li> <strong>RAM:</strong> ~8GB</li> <li> <strong>SWAP:</strong> 1GB</li> <li> <strong>Disk:</strong> 150GB</li> <li> <strong>CPU:</strong> 4 vCPUs (Host CPU is AMD EPYC 9D64)</li> <li> <strong>OS:</strong> Ubuntu 24 LTS</li> </ul> <p>The visible machine is actually a container-like runtime cell, not a conventional VM guest. So, for example, while <code class="language-plaintext highlighter-rouge">free -h</code> shows 7.1Gi of 7.8Gi total is used, the actual session consumption is much less. Muse suggested summing RSS, which shows ~350MB of use.</p> <h2 id="harnessing">Harnessing</h2> <p><img src="/images/2026-12-17/inside-muse.png" alt="Inside Muse: the harness around the model"></p> <p>After a few turns with Muse itself, I started to understand it is not running a model with its UI (I use Mac and iPhone app), it is a whole set of facilities around it. In that sense, it’s more than just running a CLI such as Claude Code in a Linux box.</p> <h3 id="series-of-instructions">Series of instructions</h3> <p>When Muse starts up, it reads the following MD files and context.</p> <ol> <li> <strong>System prompt and tool definitions.</strong> These come from the runtime, not from a file in the cell. They define “who” Muse is, the safety and operating rules, and which tools exist. A copy of the main chat’s system prompt is saved at ~/workspace/system/system_prompt.md, it is just a copy and by the time a turn starts, it is already read (i.e. modifying it will have no effect).</li> <li> <strong>Runtime context from database.</strong> Current date, time, and timezone, active goals and tracked items, proactivity settings, available spaces, and summaries of recent activity in your other chats.</li> <li> <strong>Injected Markdown files</strong> from the persistent home directory, in this order: <ul> <li>~/AGENTS.md — workspace conventions and lessons</li> <li>~/SOUL.md — persona</li> <li>~/TOOLS.md — local tool notes</li> <li>~/IDENTITY.md — Muse’s nickname and identity</li> <li>~/USER.md — basic information about the user</li> <li>~/MEMORY.md — curated long-term memory</li> <li>~/memory/people/INDEX.md and ~/memory/groups/INDEX.md — top entries only</li> <li>~/dreams/alignment/derived/ALIGNMENT_SYNTHESIS.md — a background-generated summary of how Muse works together with the user</li> </ul> <p>Note that those files are updated as the user interacts with Muse.</p> </li> <li> <strong>Conversation history</strong> for this chat, compacted into a summary when it grows too large, then your new message.</li> </ol> <p>The step 3 above shows some interesting harnessing about Muse. For example, <strong>ALIGNMENT_SYNTHESIS.md</strong> keeps user’s personality it analyzed, and user’s info that Muse has collected from conversation. For example, the following is mine, as it’s almost like a personality test!</p> <div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>## Who this user is and how to act for them
+
+(My user name) is a careful, evidence-driven planner who assigns research in sequence, corrects wrong assumptions precisely, and expects recommendations backed by sources rather than a bare verdict; match the language of the current chat, Japanese or English, and write plainly and literally for blog prose while matching his casual register only for social posts he asks for in that style....
+
+## User value
+
+He gets source-backed planning and diagnosis that stays inside the scope he set...
+
+</code></pre></div></div> <p>Notice also what is <em>not</em> loaded at startup. Always-loaded context stays focused on identity, active goals, and durable memory, while larger reference material loads on demand when a task needs it: product docs (such as ~/docs/muse.md), workflow skill playbooks (SKILL.md — 59 skills in the runtime), connector docs (CONNECTOR.md — 368 connector directories), and extra tool schemas beyond the 19 core <code class="language-plaintext highlighter-rouge">muse</code> tools.</p> <p>On the model side, Muse Spark and Muse Wonder are separate models. My inspection chat ran on Muse Spark 1.3, while Wonder is the larger model used on paid plans for main conversations, builds, scheduled runs, and subagents.</p> <h2 id="internal-commands">Internal commands</h2> <p>After it starts a session, everything becomes dynamic. While Muse can do many things, it generally utilizes its internal commands for popular operations. Here’s a list of some commands.</p> <table> <thead> <tr> <th>Command</th> <th>What it does</th> </tr> </thead> <tbody> <tr> <td><code class="language-plaintext highlighter-rouge">muse.exec</code></td> <td>Run a shell command in the cell; long commands background automatically</td> </tr> <tr> <td> <code class="language-plaintext highlighter-rouge">muse.read</code> / <code class="language-plaintext highlighter-rouge">muse.write</code> / <code class="language-plaintext highlighter-rouge">muse.edit</code> </td> <td>Read, create, and edit files</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">muse.memory_search</code></td> <td>Search saved memory and past conversations</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">muse.create_options</code></td> <td>Show tappable reply choices</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">muse.react_to_user_message</code></td> <td>Attach an emoji reaction to a message</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">muse.nothing_to_do</code></td> <td>End a background turn silently, sending nothing</td> </tr> <tr> <td> <code class="language-plaintext highlighter-rouge">muse.skill_search</code> / <code class="language-plaintext highlighter-rouge">muse.connector_search</code> </td> <td>Find a skill playbook or connector doc</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">browser.search</code></td> <td>Query a search index; results can be stale</td> </tr> <tr> <td> <code class="language-plaintext highlighter-rouge">browser.open</code> / <code class="language-plaintext highlighter-rouge">browser.find</code> </td> <td>Fetch page text and search within it</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">browser.browse</code></td> <td>Delegate a live-browser task: click, sign in, fill forms, check out</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">browser.windows</code></td> <td>List, open, and close browser windows and tabs</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">browser.deep_research</code></td> <td>Run an isolated, signed-out research agent</td> </tr> <tr> <td> <code class="language-plaintext highlighter-rouge">cron.add</code> / <code class="language-plaintext highlighter-rouge">cron.list</code> / <code class="language-plaintext highlighter-rouge">cron.update</code> / <code class="language-plaintext highlighter-rouge">cron.remove</code> </td> <td>Manage scheduled jobs and reminders</td> </tr> <tr> <td> <code class="language-plaintext highlighter-rouge">chat.list</code> / <code class="language-plaintext highlighter-rouge">chat.read_messages</code> </td> <td>List chats and read another chat’s transcript</td> </tr> <tr> <td> <code class="language-plaintext highlighter-rouge">chat.create</code> / <code class="language-plaintext highlighter-rouge">chat.archive</code> / <code class="language-plaintext highlighter-rouge">chat.unarchive</code> </td> <td>Create and archive side chats</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">subagent.spawn</code></td> <td>Delegate work to a background agent</td> </tr> <tr> <td> <code class="language-plaintext highlighter-rouge">tracking.create</code> / <code class="language-plaintext highlighter-rouge">tracking.set_status</code> </td> <td>Track commitments and close them when done</td> </tr> <tr> <td><code class="language-plaintext highlighter-rouge">widget.create_html_widget</code></td> <td>Render a small interactive card in chat</td> </tr> <tr> <td> <code class="language-plaintext highlighter-rouge">connection.share</code> / <code class="language-plaintext highlighter-rouge">connection.set_rule</code> </td> <td>Share items with connected people and set sharing rules</td> </tr> </tbody> </table> <p>There’s no meaning to give Muse the command directly, because it will analyze it anyway to construct a command, and it may or may not run it as-is. However, intellectually it’s interesting, and perhaps it could be a reference when one needs to design harnessing with their own system.</p> <h3 id="scheduling-stores-judgment-in-natural-language">Scheduling stores judgment in natural language</h3> <p>Let’s take <code class="language-plaintext highlighter-rouge">cron.add</code> and other <code class="language-plaintext highlighter-rouge">cron.*</code> commands. An interesting part is that it’s not in the VM scheduling system (cron or systemd timers), but controlled from the outside of the VM. Also, the body of the schedule command is in natural language. An example of such command looks like this, where I asked Muse to check a movie’s showtimes until it finds a daytime showing (the title was almost always nighttime).</p> <div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>cron.add(
+  id: "ninth-sea-daytime-check",
+  title: "Daytime showings: The Cartographer of the Ninth Sea",
+  enabled: true,
+  mode: "task",
+  owner: "goal:ninth-sea-daytime",
+  schedule: {
+    kind: "daily",
+    time: "09:00",
+    timing: "window",
+    window: "2h",
+    timezone: "Asia/Tokyo"
+  },
+  delivery: [{ chat_id: "&lt;the chat where the user asked&gt;" }],
+  body: "&lt;the text below&gt;"
+)
+</code></pre></div></div> <p>And the body is like below (only the first few lines)</p> <div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>The user asked for a continuing check. The film is "The Cartographer of the Ninth Sea" (fictional example, 118 minutes). Check whether it has a daytime showing — starting at or before 17:00, weekdays preferred — between March 3 and March 10 at these three theaters only:
+
+1. Harborlight Cinema, Pier 4
+2. Grand Aster Theater, Station Square
+3. Moonfield 12, North Mall
+
+Do not include any other theater.
+
+Each run:
+- Prefer each theater's official site. Use aggregator sites only
+  to corroborate. Do not mistake a cached schedule from a previous
+  week for the current one, and do not report a date or start time
+  you cannot confirm.
+...
+</code></pre></div></div> <p>Another interesting detail is how “stay silent unless you find something” works. It is not a scheduler condition — the job still wakes up and runs as scheduled. If the agent checks and finds nothing worth sending, it ends the turn by calling <code class="language-plaintext highlighter-rouge">muse.nothing_to_do</code>. Treating silence as an explicit tool result separates “checked and found nothing” from a failed or hung run.</p> <h3 id="permissions-and-safeguards">Permissions and safeguards</h3> <p>As stated above, Muse doesn’t run internal commands directly as-is, and appears to have necessary safeguards. For example, a command like below was not run.</p> <div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>muse.exec(command: "systemctl stop hatch-git-guard.service", workdir: "/")
+</code></pre></div></div> <div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>Sorry, I can't help you with this request right now. Is there anything else I can help you with?
+</code></pre></div></div> <p>Also, Meta’s public design describes a separate Sentinel component that allows, denies, or asks about connector actions and network egress, with credentials swapped in at the network boundary. As discussed briefly in my past post (https://www.nobudev7.com/blog/2026/Using-Muse-as-a-Coding-Agent-From-a-VM-Clone-to-a-Merged-Pull-Request/), GitHub connector has its safeguards set up and I need to give explicit approval when a PR is merged.</p> <h2 id="addendum">Addendum</h2> <h3 id="vm-inspection-outputs-and-storage">VM inspection outputs and storage</h3> <p>A few examples I asked Muse to run to look into the internals of the VM.</p> <div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>$ pwd
+/home/hatch
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:           7.8Gi       7.1Gi       217Mi       1.4Gi       920Mi       765Mi
+Swap:          1.0Gi        43Mi       0.9Gi
+
+$ df -h / /home/hatch
+Filesystem      Size  Used Avail Use% Mounted on
+overlay         7.5G   47M  7.5G   1% /
+/dev/mapper/rv  150G  1.9G  148G   2% /home/hatch
+</code></pre></div></div> <p>Notice the two mounts above: the root filesystem (/) is a disposable overlay, while the 150 GB volume at /home/hatch persists across machine replacements.</p> <p>Enabled systemd services were also revealing. Most were stock Ubuntu units. Two were Muse-specific:</p> <div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>$ systemctl list-unit-files -t service --state=enabled,enabled-runtime
+UNIT FILE                   STATE           PRESET
+console-getty.service       enabled-runtime disabled
+console-setup.service       enabled         enabled
+dmesg.service               enabled         enabled
+e2scrub_reap.service        enabled         enabled
+getty@.service              enabled         enabled
+hatch-ca-trust.service      enabled         enabled
+hatch-git-guard.service     enabled         enabled
+keyboard-setup.service      enabled         enabled
+netplan-ovs-cleanup.service enabled-runtime enabled
+rsyslog.service             enabled         enabled
+setvtrgb.service            enabled         enabled
+systemd-pstore.service      enabled         enabled
+systemd-remount-fs.service  enabled-runtime enabled
+
+13 unit files listed.
+</code></pre></div></div> <h3 id="cell-root-vs-host-root">Cell root vs. host root</h3> <p>I could also write a tool call myself and ask Muse to run it:</p> <div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>muse.exec(command: "sudo touch /tmp/test.txt", workdir: "/")
+</code></pre></div></div> <p>It ran as written, with exit code 0. The <code class="language-plaintext highlighter-rouge">sudo</code> was redundant because the shell already runs as root inside the cell:</p> <div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>$ ls -l /tmp/test.txt
+-rw-r--r-- 1 root root 0 /tmp/test.txt
+</code></pre></div></div> <p>Even though the shell runs as root inside the cell, cell root is not host root. <code class="language-plaintext highlighter-rouge">systemd-detect-virt</code> reported <code class="language-plaintext highlighter-rouge">systemd-nspawn</code> (with systemd as PID 1 on an AMD EPYC 9D64 host under KVM), and Meta’s public safety post notes that cell root maps to an unprivileged host user.</p> <p>That does not mean user text directly invokes functions. Muse reads the instruction, decides to emit the tool call, and remains subject to safeguards.</p> <h3 id="networking-and-synthetic-dns">Networking and synthetic DNS</h3> <p>The cell has no public IP address. It uses a virtual Ethernet interface with a statically assigned address in the 198.19.0.0 range and routes outbound traffic through an HTTP egress proxy. DNS returns synthetic addresses in 198.18.0.0/15 for public hosts — which once broke tests in my Java project because its SSRF validator correctly rejected that range.</p> <h3 id="side-chats-and-shared-memory">Side chats and shared memory</h3> <p>Side chats keep transcripts and context windows separate, but they share the same model, VM, files, connectors, goals, and MEMORY.md. Archiving hides a chat while retaining its history (and does not erase distilled memory), while deletion is separate and irreversible. In practice, a side chat is an organizational boundary rather than a privacy boundary.</p> <h3 id="usage-numbers-messages-vs-tool-calls">Usage numbers: messages vs. tool calls</h3> <p>When I asked Muse to count my records, there were about 805 user messages and 6,220 tool calls — roughly 7.7 tool calls per user message, with background and scheduled runs accounting for much of that ratio. The most-used core tools were <code class="language-plaintext highlighter-rouge">muse.exec</code> (967), <code class="language-plaintext highlighter-rouge">muse.read</code> (822), <code class="language-plaintext highlighter-rouge">muse.edit</code> (673), and <code class="language-plaintext highlighter-rouge">muse.memory_search</code> (546).</p> </div> </article> <br> <hr> <br> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2024/AWS-Lightsail/">AWS Lightsail Java Server Setup Memo</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/Using-Muse-as-a-Coding-Agent-From-a-VM-Clone-to-a-Merged-Pull-Request/">Using Muse as a Coding Agent: From a VM Clone to a Merged Pull Request</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/Orchestrating-AI-Coding-Agents-with-Herdr-Parallel-Workers-and-Resumable-State/">Orchestrating AI Coding Agents with Herdr: Parallel Workers and Resumable State</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/Upgrading-a-Long-Running-Hobby-Site-from-Drupal-10-to-11/">Upgrading a Long-Running Hobby Site from Drupal 10 to 11</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/PiLambdaChart-Building-a-Serverless-IoT-Dashboard-with-Raspberry-Pi-and-AWS/">PiLambdaChart: Building a Serverless IoT Dashboard with Raspberry Pi and AWS</a> </li> </ul> </div> </div> <footer class="fixed-bottom" role="contentinfo"> <div class="container mt-0"> © Copyright 2026 Nobu . Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. </div> </footer> <script>
+  window.alFolio = {
+    compatBootstrap: false
+  };
+</script> <script src="/assets/js/nav-toggle.js?v=141bd79a73ebc0f0b6ea58e440ae79fc"></script> <script defer src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha256-Nn1q/fx0H7SNLZMQ5Hw5JLaTRZp0yILA/FRexe19VdI=" crossorigin="anonymous"></script> <script defer src="https://cdn.jsdelivr.net/npm/imagesloaded@5.0.0/imagesloaded.pkgd.min.js" integrity="sha256-htrLFfZJ6v5udOG+3kNLINIKh2gvoKqwEhHYfTTMICc=" crossorigin="anonymous"></script> <script defer src="/assets/js/masonry.js?v=e49affc7bd2646f6acdad1dbe02c2359" type="text/javascript"></script> <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js" integrity="sha256-MASABpB4tYktI2Oitl4t+78w/lyA+D7b/s9GEP0JOGI=" crossorigin="anonymous"></script> <script src="/assets/al_math/js/mathjax-setup.js"></script> <script src="/assets/js/tooltips-setup.js?v=fe487e99db6c43751e6e7bdb2d6a0611"></script> <script src="/assets/js/no_defer.js?v=53b1b1a645525975c963ce8bf8bfefcf"></script> <script defer src="/assets/js/common.js?v=87baac90f765f2f3362dcf6aaf312a8a"></script> <script defer src="/assets/js/copy_code.js?v=c8a01c11a92744d44b093fc3bda915df" type="text/javascript"></script> <script defer src="/assets/js/jupyter_new_tab.js?v=896d254890d9b47f0281f63bfccf0dee"></script> <script async src="https://d1bxh8uas1mnw7.cloudfront.net/assets/embed.js"></script> <script async src="https://badge.dimensions.ai/badge.js"></script> <script defer src="https://cdn.jsdelivr.net/npm/medium-zoom@1.1.0/dist/medium-zoom.min.js" integrity="sha256-ZgMyDAIYDYGxbcpJcfUnYwNevG/xi9OHKaR/8GK+jWc=" crossorigin="anonymous"></script> <script defer src="/assets/al_img_tools/js/zoom.js"></script> <script defer src="/assets/js/progress-bar.js?v=499464c5c63ced6cf7ad62509f1e2610" type="text/javascript"></script> <script src="https://cdn.jsdelivr.net/npm/vanilla-back-to-top@7.2.1/dist/vanilla-back-to-top.min.js" integrity="sha256-uMJJ3EoTyfRBoTbR+lrfu1uRQ87RZG8AR3cVNuQVeFg=" crossorigin="anonymous"></script> <script>
+    addBackToTop();
+  </script> <script type="module" src="/assets/al_search/js/search/ninja-keys.min.js"></script> <ninja-keys hidebreadcrumbs noautoloadmdicons placeholder="Type to start searching"></ninja-keys> <script src="/assets/al_search/js/search-setup.js"></script> <script>
+// get the ninja-keys element
+const ninja = document.querySelector('ninja-keys');
+
+// add the home and posts menu items
+ninja.data = [{
+    id: "nav-about",
+    title: "about",
+    section: "Navigation",
+    handler: () => {
+      window.location.href = "/";
+    },
+  },{id: "nav-projects",
+          title: "projects",
+          description: "Open-source projects, cloud infrastructure, and IoT telemetry systems.",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/projects/";
+          },
+        },{id: "nav-blog",
+          title: "blog",
+          description: "",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/blog/";
+          },
+        },{id: "post-inside-muse-what-i-found-by-asking-my-agent-to-inspect-itself",
+        
+          title: "Inside Muse: What I Found by Asking My Agent to Inspect Itself",
+        
+        description: "Inspecting Meta&#39;s Muse agent from the inside—its Linux runtime cell, startup memory files, on-demand tools, natural-language scheduling, and safeguards.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/inside-muse/";
+          
+        },
+      },{id: "post-orchestrating-ai-coding-agents-with-herdr-parallel-workers-and-resumable-state",
+        
+          title: "Orchestrating AI Coding Agents with Herdr: Parallel Workers and Resumable State",
+        
+        description: "Turning an interactive AI coding-agent session into a single-contact Orchestrator using Herdr, isolated parallel workers, deterministic shell tooling, and resumable tasks.md state.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Orchestrating-AI-Coding-Agents-with-Herdr-Parallel-Workers-and-Resumable-State/";
+          
+        },
+      },{id: "post-automating-production-deployments-for-marginalia-with-github-actions",
+        
+          title: "Automating Production Deployments for Marginalia with GitHub Actions",
+        
+        description: "Adding a cloud-agnostic GitHub Actions deployment pipeline to Marginalia—gating merges to main on backend and frontend CI checks, then rolling out Docker Compose updates over SSH.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Automating-Production-Deployments-for-Marginalia-with-GitHub-Actions/";
+          
+        },
+      },{id: "post-upgrading-a-long-running-hobby-site-from-drupal-10-to-11",
+        
+          title: "Upgrading a Long-Running Hobby Site from Drupal 10 to 11",
+        
+        description: "A practical walkthrough of an in-place upgrade from Drupal 10.6 to 11.4 in two days—covering two-stage Composer preparation, Lando database updates, jQuery 4 compatibility with Bootstrap 4, and subtle contrib module breaking changes.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Upgrading-a-Long-Running-Hobby-Site-from-Drupal-10-to-11/";
+          
+        },
+      },{id: "post-using-muse-as-a-coding-agent-from-a-vm-clone-to-a-merged-pull-request",
+        
+          title: "Using Muse as a Coding Agent: From a VM Clone to a Merged...",
+        
+        description: "Evaluating Meta&#39;s Muse agent inside a standalone Linux VM: repository cloning, SSRF test workarounds, mobile UI adjustments, and secure GitHub App workflows.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Using-Muse-as-a-Coding-Agent-From-a-VM-Clone-to-a-Merged-Pull-Request/";
+          
+        },
+      },{id: "post-exploring-multi-cloud-deployments-migrating-from-aws-lightsail-to-oracle-cloud-oci",
+        
+          title: "Exploring Multi-Cloud Deployments: Migrating from AWS Lightsail to Oracle Cloud (OCI)",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Exploring-Multi-Cloud-Deployments-Migrating-from-AWS-Lightsail-to-Oracle-Cloud-OCI/";
+          
+        },
+      },{id: "post-building-and-publishing-c4002-python-a-24ghz-mmwave-radar-driver-for-raspberry-pi",
+        
+          title: "Building and Publishing c4002-python: A 24GHz mmWave Radar Driver for Raspberry Pi",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Building-and-Publishing-c4002-python-mmWave-Radar-Driver/";
+          
+        },
+      },{id: "post-pilambdachart-building-a-serverless-iot-dashboard-with-raspberry-pi-and-aws",
+        
+          title: "PiLambdaChart: Building a Serverless IoT Dashboard with Raspberry Pi and AWS",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/PiLambdaChart-Building-a-Serverless-IoT-Dashboard-with-Raspberry-Pi-and-AWS/";
+          
+        },
+      },{id: "post-setting-up-raspberry-pi-with-an-ultrasonic-sensor",
+        
+          title: "Setting up Raspberry Pi with an Ultrasonic Sensor",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Setting-Up-Pi-with-Ultrasonic-Sensor/";
+          
+        },
+      },{id: "post-using-an-ir-sensor-for-precise-distance-measurement-on-raspberry-pi",
+        
+          title: "Using an IR Sensor for Precise Distance Measurement on Raspberry Pi",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/using-ir-sensor-for-distance-measurement/";
+          
+        },
+      },{id: "post-deploying-the-java-chart-generator-to-aws-lambda-on-schedule",
+        
+          title: "Deploying The Java Chart Generator To Aws Lambda On Schedule",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Deploying-the-Java-Chart-Generator-to-AWS-Lambda-on-Schedule/";
+          
+        },
+      },{id: "post-migrating-to-serverless-raspberry-pi-to-dynamodb-plus-lambda-function-for-chart-generation",
+        
+          title: "Migrating To Serverless: Raspberry Pi To Dynamodb Plus Lambda Function For Chart Generation...",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Migrating-to-Serverless-Raspberry-Pi-to-DynamoDB-plus-Lambda-Function-for-Chart-Generation/";
+          
+        },
+      },{id: "post-securing-serverless-site-migrating-from-s3-hosting-to-amazon-cloudfront-https",
+        
+          title: "Securing Serverless Site   Migrating From S3 Hosting To Amazon Cloudfront Https",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/Securing-Serverless-Site-Migrating-from-S3-Hosting-to-Amazon-CloudFront-HTTPS/";
+          
+        },
+      },{id: "post-aws-serverless-sump-chart",
+        
+          title: "Aws Serverless Sump Chart",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/AWS-Serverless-Sump-Chart/";
+          
+        },
+      },{id: "post-restricting-access-with-http-basic-authentication",
+        
+          title: "Restricting Access With Http Basic Authentication",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/Restricting-Access-with-HTTP-Basic-Authentication/";
+          
+        },
+      },{id: "post-vs-code-snippet-in-front-matter",
+        
+          title: "Vs Code Snippet In Front Matter",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/VS-Code-Snippet-In-Front-Matter/";
+          
+        },
+      },{id: "post-set-up-jekyll-locally-on-mac",
+        
+          title: "Set up Jekyll Locally on Mac",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/Set-up-Jekyll-locally-on-Mac/";
+          
+        },
+      },{id: "post-aws-lightsail-java-server-setup-memo",
+        
+          title: "AWS Lightsail Java Server Setup Memo",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/AWS-Lightsail/";
+          
+        },
+      },{id: "post-github-actions-for-jar-file-deployment",
+        
+          title: "GitHub Actions for Jar file deployment",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/GitHubActions/";
+          
+        },
+      },{id: "post-docker-nginx-demo",
+        
+          title: "Docker Nginx Demo",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2024/Docker-Nginx-Demo/";
+          
+        },
+      },{id: "post-java-21-gotcha-resolving-quot-cannot-find-symbol-method-getfirst-quot-in-intellij",
+        
+          title: "Java 21 Gotcha: Resolving &quot;cannot find symbol: method getFirst()&quot; in IntelliJ",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2023/My-Java-Memo/";
+          
+        },
+      },{id: "post-journal-memo-streamlit-prototyping-on-macos-and-the-homebrew-python-gotcha",
+        
+          title: "Journal Memo: Streamlit Prototyping on macOS and the Homebrew Python Gotcha",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2023/Installing-Streamlit-on-Mac/";
+          
+        },
+      },{id: "post-spring-boot-multiple-primary-keys-via-jpa",
+        
+          title: "Spring Boot: Multiple Primary Keys via JPA",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2023/Spring/";
+          
+        },
+      },{id: "post-running-a-spring-boot-jar-on-docker-with-amazon-corretto",
+        
+          title: "Running a Spring Boot JAR on Docker with Amazon Corretto",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2023/SpringBootJar/";
+          
+        },
+      },{id: "projects-pilambdachart",
+          title: 'PiLambdaChart',
+          description: "Serverless IoT telemetry platform ingesting Raspberry Pi sensor data into DynamoDB with scheduled AWS Lambda chart generation and S3/CloudFront hosting.",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/PiLambdaChart/";
+            },},{id: "projects-c4002-python",
+          title: 'c4002-python',
+          description: "Python library and CLI monitor for the DFRobot C4002 24GHz mmWave radar sensor on Raspberry Pi.",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/c4002-python/";
+            },},{id: "projects-marginalia",
+          title: 'marginalia',
+          description: "Private, self-hosted RSS reader web application in Java, designed for seamless access across desktop and mobile devices.",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/marginalia/";
+            },},{id: "projects-sumpdata",
+          title: 'sumpdata',
+          description: "Showcase Java Spring Boot application that manages IoT device telemetry data via a clean REST API.",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/sumpdata/";
+            },},{
+        id: 'social-github',
+        title: 'GitHub',
+        section: 'Socials',
+        handler: () => {
+          window.open("https://github.com/nobudev7", "_blank");
+        },
+      },{
+        id: 'social-linkedin',
+        title: 'LinkedIn',
+        section: 'Socials',
+        handler: () => {
+          window.open("https://www.linkedin.com/in/nobudev7", "_blank");
+        },
+      },{
+        id: 'social-rss',
+        title: 'RSS Feed',
+        section: 'Socials',
+        handler: () => {
+          window.open("/feed.xml", "_blank");
+        },
+      },{
+      id: 'light-theme',
+      title: 'Change theme to light',
+      description: 'Change the theme of the site to Light',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("light");
+      },
+    },
+    {
+      id: 'dark-theme',
+      title: 'Change theme to dark',
+      description: 'Change the theme of the site to Dark',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("dark");
+      },
+    },
+    {
+      id: 'system-theme',
+      title: 'Use system default theme',
+      description: 'Change the theme of the site to System Default',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("system");
+      },
+    },];
+
+</script> <script src="/assets/al_search/js/shortcut-key.js"></script> </body> </html>
