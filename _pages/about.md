@@ -2,7 +2,7 @@
 layout: about
 title: about
 permalink: /
-subtitle: Java Backend Development &bull; AWS Cloud &bull; Serverless IoT
+subtitle: AI Agent Systems &bull; Java Backend Development &bull; AWS Cloud &bull; Serverless IoT
 
 selected_papers: false # includes a list of papers marked as "selected={true}"
 social: true # includes social icons at the bottom of the page
@@ -15,6 +15,32 @@ latest_posts:
   scrollable: false
   limit: 5
 ---
+
+<div class="about-section">
+  <h3 class="section-title"><i class="fa-solid fa-diagram-project section-icon"></i> AI Engineering &amp; Agent Workflows</h3>
+  <p class="section-intro">My recent work treats coding agents as software delivery infrastructure—designing the orchestration, runtime boundaries, and verification loops needed to run autonomous work safely against real repositories. Full write-ups live under <a href="/blog/category/ai/">AI articles</a>:</p>
+
+  <div class="feature-card-list">
+    <div class="feature-card">
+      <div class="feature-title">Parallel Multi-Agent Orchestration</div>
+      <p class="feature-desc">Designed <a href="https://github.com/nobudev7/ai-orchestration">nobudev7/ai-orchestration</a> on Herdr so a thin orchestrator delegates repository and research tasks to parallel interactive workers (Antigravity, Claude Code, Codex). Deterministic mechanics live in tested Bash/Python tooling with offline mocked tests, outlive-parent durability, idle tab archiving, and two-tier session resumption. Read more: <a href="/blog/2026/Orchestrating-AI-Coding-Agents-with-Herdr-Parallel-Workers-and-Resumable-State/">Orchestrating Coding Agents with Herdr</a>.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-title">Runtime Cells &amp; Harness Architecture</div>
+      <p class="feature-desc">Examined the infrastructure behind hosted personal agents—mapping Linux container isolation, ephemeral root overlays paired with persistent user volumes, tiered context injection (durable memory vs. on-demand skill and connector catalogs), and scheduled jobs that treat silence as an explicit tool outcome. Read more: <a href="/blog/2026/inside-muse/">Inside Muse</a>.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-title">Security Boundaries &amp; Reviewable Autonomy</div>
+      <p class="feature-desc">Defined practical guardrails for VM-isolated PR delivery: narrowest-scope credentials (single-repo deploy keys and OAuth GitHub Apps instead of browser sessions or pasted tokens), branch-only pushes, separate author/committer attribution, explicit human approval for console auth and merges, and diagnosing sandbox synthetic-DNS SSRF failures without modifying application code. Read more: <a href="/blog/2026/Using-Muse-as-a-Coding-Agent-From-a-VM-Clone-to-a-Merged-Pull-Request/">Using Muse as a Coding Agent</a>.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-title">Scoped Upgrade &amp; Verification Workflows</div>
+      <p class="feature-desc">Used structured pre-flight dependency audits and two-stage upgrade planning to complete an in-place <a href="/blog/2026/Upgrading-a-Long-Running-Hobby-Site-from-Drupal-10-to-11/">Drupal 10.6 to 11.4 upgrade</a> (Symfony 7.4, jQuery 4) in two days with a sub-15-minute production cutover—isolating contrib regressions and a Bootstrap 4 compatibility shim ahead of deploy.</p>
+    </div>
+  </div>
+</div>
+
+<hr class="section-divider">
 
 <div class="about-section">
   <h3 class="section-title"><i class="fa-solid fa-server section-icon"></i> Distributed Systems & Search Architecture</h3>
@@ -64,10 +90,6 @@ latest_posts:
     <div class="feature-card">
       <div class="feature-title">Independent Full-Stack Systems</div>
       <p class="feature-desc">Crafting polished personal tools like <a href="/projects/">Marginalia</a>—a private, typography-focused RSS reader built on Java 25, Spring Boot, and React 19.</p>
-    </div>
-    <div class="feature-card">
-      <div class="feature-title">AI-Accelerated Engineering</div>
-      <p class="feature-desc">Championing AI coding agents (Antigravity, Claude Code, Muse) and building custom automation skills to eliminate friction in sprint workflows, ticket management, and code delivery.</p>
     </div>
     <div class="feature-card">
       <div class="feature-title">The Journal</div>
