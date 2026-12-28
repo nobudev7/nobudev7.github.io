@@ -8,10 +8,10 @@ middle_name:
 last_name:
 contact_note:
 description: > # the ">" symbol means to ignore newlines until "footer_text:"
-  Java backend engineering notebook covering high-performance web architecture, AWS serverless pipelines, and Raspberry Pi IoT projects.
+  Software engineering notebook covering AI agent systems, Java backend architecture, AWS serverless pipelines, and Raspberry Pi IoT projects.
 footer_text: >
   Powered by <a href="https://jekyllrb.com/" target="_blank">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio">al-folio</a> theme.
-keywords: java, spring-boot, aws, raspberry-pi, serverless, docker # add your own keywords or leave empty
+keywords: ai, coding-agents, java, spring-boot, aws, raspberry-pi, serverless, docker # add your own keywords or leave empty
 lang: en # the language of your site (for example: en, fr, cn, ru, etc.)
 icon: 💻 # the emoji used as the favicon (alternatively, provide image name in /assets/img/)
 apple_touch_icon: # image name in /assets/img/ (or a rooted path / absolute URL) used for iOS home-screen bookmarks; needs a real 180x180 PNG, since Safari ignores the emoji favicon above. Left empty, iOS falls back to a screenshot of the page.
@@ -134,7 +134,7 @@ bing_site_verification: # out your bing-site-verification ID (Bing Webmaster)
 # -----------------------------------------------------------------------------
 
 blog_name: Engineering Notebook # blog_name will be displayed in your blog page
-blog_description: Operational notes and articles on Java backend engineering, AWS serverless pipelines, and IoT systems.
+blog_description: Operational notes and articles on AI agent workflows, Java backend engineering, AWS serverless pipelines, and IoT systems.
 permalink: /blog/:year/:title/
 lsi: true # produce an index for related posts
 
@@ -340,7 +340,7 @@ jekyll-archives:
   books:
     enabled: [year, tags, categories] # enables year, tag and category archives (remove if you need to disable one of them).
 
-display_tags: ["aws", "java", "raspberry-pi", "python", "docker", "spring-boot", "serverless"] # these tags will be displayed on the front page of your blog
+display_tags: ["ai", "aws", "java", "raspberry-pi", "python", "docker", "spring-boot", "serverless"] # these tags will be displayed on the front page of your blog
 display_categories: [] # these categories will be displayed on the front page of your blog
 
 # -----------------------------------------------------------------------------
